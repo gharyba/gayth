@@ -41,6 +41,7 @@ body:has(.dr-page) { margin: 0; }
 .dr-name > span { border-inline-start: 1px solid var(--line); padding-inline-start: 12px; font-weight: 700; color: var(--brand-pine); }
 .dr-header-context { gap: 6px; margin-inline-start: auto; }
 .dr-route-link { display: inline-flex; align-items: center; color: var(--action); }
+.dr-session [role='alert'] { color: var(--urgent-ink); font-size: .8rem; }
 .dr-badge {
   display: inline-block;
   align-self: flex-start;
@@ -311,7 +312,7 @@ body:has(.dr-page) { margin: 0; }
   .dr-name img { width: 126px; }
   .dr-name > span { display: none; }
   .dr-header-context .dr-badge { font-size: .69rem; }
-  .dr-header nav { margin-inline-start: auto; }
+  .dr-session { margin-inline-start: auto; }
   .dr-route-link { min-height: 44px; }
   .dr-content, .dr-resources, .dr-plan { padding: 10px; }
   .dr-intro { display: block; }

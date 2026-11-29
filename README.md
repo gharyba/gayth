@@ -8,12 +8,15 @@ Use Node.js 24 and run these commands from the repository root.
 
 ```powershell
 npm ci
+npm run demo:accounts
 npm run check:env
 npm test
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000` to start in the Decision Room. Choose **Signalement** to report an observation, then use **Espace responsable** on the receipt to return to the manager view. Choose **Saisie manuelle** to report offline. Observation dates use Tunis time, and the form displays the simulated round clock. For a production-mode run, use `npm run build` followed by `npm start`. [Farmer workflow](docs/DEV02.md) · [Manager workflow](docs/DEV03.md) · [DEV04 presentation screenshots](docs/DEV04.md)
+Run `npm run demo:accounts` once in a private terminal on a new checkout. It creates random passwords for `agriculteur` and `responsable` and displays them once. Save them in a password manager. Git ignores `.secrets/demo-credentials.json`, which contains only the password hashes. Setup preserves existing accounts.
+
+Open `http://127.0.0.1:3000` to sign in. The farmer account can report observations on the four fictional farms. Use **Saisie manuelle** to report offline. Observation dates use Tunis time, and the form displays the simulated round clock. On the receipt, **Changer de rôle** signs out. Sign in as `responsable` to review the observation, plan visits and open **Cartographie des priorités**. For production mode, use `npm run build` followed by `npm start`. [Farmer workflow](docs/DEV02.md) · [Manager workflow](docs/DEV03.md) · [DEV04.1 authentication and map](docs/DEV04.1.md)
 
 `src/domain/` holds the deterministic planner and four fictional farms. `src/server/foundation.ts` connects the engine to SQLite and exposes planning, report, and decision operations. It initializes `data/ghayth.sqlite` on first use. Git ignores the database and sidecars. [DEV01 report](docs/DEV01.md)
 
@@ -26,6 +29,7 @@ npm run build
 python scripts/dev02-browser.py --evidence (Join-Path ([IO.Path]::GetTempPath()) 'ghayth-dev02-evidence')
 python scripts/dev03-browser.py --evidence (Join-Path ([IO.Path]::GetTempPath()) 'ghayth-dev03-evidence')
 python scripts/dev04-browser.py --evidence (Join-Path ([IO.Path]::GetTempPath()) 'ghayth-dev04-evidence')
+python scripts/dev04-1-browser.py --evidence (Join-Path ([IO.Path]::GetTempPath()) 'ghayth-dev041-evidence')
 ```
 
 ## Rehearse the 85-second Decision Room demo
@@ -39,7 +43,9 @@ $env:GHAYTH_DB_PATH = Join-Path $PWD.Path 'data/ghayth-demo.sqlite'
 npm start
 ```
 
-1. **0–25 s.** Open `http://127.0.0.1:3000` and select **Générer le plan**. V1 uses 280 of 300 TND and both slots for A and B. Point out that D is urgent and its access is unconfirmed. Approve V1 if you want its approval to remain visible in history.
+Sign in as `responsable` before starting the timer. Sessions expire after two hours and a server restart clears them. The map opens on demand, so the farm list remains the first view for the timed walkthrough.
+
+1. **0–25 s.** Select **Générer le plan**. V1 uses 280 of 300 TND and both slots for A and B. Point out that D is urgent and its access is unconfirmed. Approve V1 if you want its approval to remain visible in history.
 2. **25–55 s.** Leave the budget at 300 TND, set **Créneaux de visite** to `1`, and select **Recalculer le plan**. V2 uses 160 TND for A. Point out **140 TND restants**, **0 créneau disponible**, and **Oliveraie B — Différée**. B remains admissible and A takes the only slot.
 3. **55–85 s.** Open **Approuver V2**, acknowledge D’s case and the missing access information, then confirm. D’s access still requires verification. Open **Historique des versions** to show the decisions.
 

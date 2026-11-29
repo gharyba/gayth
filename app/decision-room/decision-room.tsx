@@ -1,12 +1,15 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Access } from '../../src/domain/types.ts';
+import { recoverSession } from '../auth-client.ts';
+import { SessionExit } from '../session-exit.tsx';
 import { FarmRow } from './farm-evidence.tsx';
 import { Escalations, History, PlanComparison, PlanDecisionDialog, type Decision } from './plan-review.tsx';
+import { PriorityMap } from './priority-map.tsx';
 import { budgetValue, inputBudget, money, number, oliveName, planStatus, slotsValue, time, type Plan, type Room } from './presentation.ts';
+import './priority-map.css';
 
 const api = '/api/decision-room';
 type Operation = 'refresh' | 'plan' | 'access' | 'decision';
@@ -22,6 +25,7 @@ async function request<T>(url: string, options?: { method: 'POST' | 'PATCH'; pay
     method: options.method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(options.payload),
   });
   const value = await response.json().catch(() => null);
+  recoverSession(response.status, value?.error);
   if (!Array.isArray(value) && typeof value === 'object' && value !== null && response.ok) return value as T;
   throw new ApiError(response.status, typeof value?.error === 'string' ? value.error : 'unknown_response');
 }
@@ -79,6 +83,7 @@ export function DecisionRoom() {
   const [notice, setNotice] = useState('');
   const [decision, setDecision] = useState<BrowserDecision | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
+  const [mapOpen, setMapOpen] = useState(false);
   const activeWrite = useRef(false);
   const refreshEpoch = useRef(0);
   const pendingRequest = useRef<{ signature: string; requestId: string } | null>(null);
@@ -184,6 +189,7 @@ export function DecisionRoom() {
   }
 
   function openEvidence(farmId: string, access = false) {
+    if (window.matchMedia('(max-width: 1499px)').matches) setMapOpen(false);
     setOpened((current) => current.includes(farmId) ? current : [...current, farmId]);
     requestAnimationFrame(() => {
       const target = document.getElementById(`dr-farm-${farmId}${access ? '-access' : ''}`);
@@ -212,9 +218,7 @@ export function DecisionRoom() {
           <span className="dr-badge" data-tone="neutral">Scénario simulé</span>
           <span className="dr-badge" data-tone="info">Météo simulée</span>
         </div>
-        <nav aria-label="Navigation principale">
-          <Link className="dr-link dr-route-link" href="/signalement" prefetch={false}>Signalement</Link>
-        </nav>
+        <div className="dr-session"><SessionExit className="dr-link dr-route-link" /></div>
       </header>
       <main className="dr-content">
         <div className="dr-intro">
@@ -271,18 +275,29 @@ export function DecisionRoom() {
             {plan && <PlanComparison plan={plan} history={room?.history ?? []} farmNames={farmNames} />}
             {plan && <Escalations entries={plan.snapshot.escalations} farmNames={farmNames} onAccess={(id) => openEvidence(id, true)} onDetails={openEvidence} />}
             {room && <section aria-labelledby="dr-farms-title" className="dr-farms">
-              <div className="dr-farms-head"><h2 id="dr-farms-title">Les {room.farms.length} exploitations</h2>
-                <p>Indice de priorité de visite · non validé · 0 à 10 points</p></div>
-              <div className="dr-farm-grid dr-farm-labels" aria-hidden="true"><span>Exploitation et signaux</span><span>Urgence</span>
-                <span>Admissibilité</span><span>Coût</span><span>{plan?.status === 'stale' ? 'Dernier résultat du plan' : 'Résultat du plan'}</span></div>
-              {room.farms.map((item) => {
-                const id = item.farm.id;
-                return <FarmRow key={id} item={item} changed={Boolean(plan?.previousPlanId && plan.diff.changes.some(({ farmId }) => farmId === id))}
-                  planRow={plan?.snapshot.rows.find(({ farmId }) => farmId === id)} stale={plan?.status === 'stale'} open={opened.includes(id)} clock={room.evaluatedAt}
-                  busy={Boolean(operation) || error?.operation === 'refresh'} saveAccess={(access) => saveAccess(id, access)} toggle={() => {
-                    setOpened((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
-                  }} />;
-              })}
+              <div className="dr-farms-head">
+                <h2 id="dr-farms-title">Les {room.farms.length} exploitations</h2>
+                <p className="dr-farms-caption">Indice de priorité de visite · non validé · 0 à 10 points</p>
+                <button type="button" className="dr-map-toggle" aria-pressed={mapOpen} onClick={() => setMapOpen(!mapOpen)}>
+                  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none"><path d="m2.5 5 5-2 5 2 5-2v12l-5 2-5-2-5 2V5Zm5-2v12m5-10v12" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>
+                  Cartographie des priorités
+                </button>
+              </div>
+              <div className="dr-map-layout" data-map-open={mapOpen}>
+                {mapOpen && <PriorityMap farms={room.farms} plan={plan} onSelect={openEvidence} />}
+                <div className="dr-farm-list">
+                  <div className="dr-farm-grid dr-farm-labels" aria-hidden="true"><span>Exploitation et signaux</span><span>Urgence</span>
+                    <span>Admissibilité</span><span>Coût</span><span>{plan?.status === 'stale' ? 'Dernier résultat du plan' : 'Résultat du plan'}</span></div>
+                  {room.farms.map((item) => {
+                    const id = item.farm.id;
+                    return <FarmRow key={id} item={item} changed={Boolean(plan?.previousPlanId && plan.diff.changes.some(({ farmId }) => farmId === id))}
+                      planRow={plan?.snapshot.rows.find(({ farmId }) => farmId === id)} stale={plan?.status === 'stale'} open={opened.includes(id)} clock={room.evaluatedAt}
+                      busy={Boolean(operation) || error?.operation === 'refresh'} saveAccess={(access) => saveAccess(id, access)} toggle={() => {
+                        setOpened((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
+                      }} />;
+                  })}
+                </div>
+              </div>
             </section>}
             {plan && room && <div className="dr-plan-foot">
               <History versions={room.history} />

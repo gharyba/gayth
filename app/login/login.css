@@ -1,0 +1,68 @@
+@import '../../public/ghayth/ghayth-tokens.css';
+
+body:has(.login-page) { margin: 0; }
+
+.login-page {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: clamp(16px, 5vw, 60px);
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 16px/1.5 var(--font-latin);
+}
+.login-page * { box-sizing: border-box; }
+.login-page :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.login-page :is(h1, p, dl, dd) { margin: 0; }
+.login-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  width: min(100%, 880px);
+  border-radius: var(--radius-dialog);
+  overflow: hidden;
+  box-shadow: var(--elevation-dialog);
+  background: var(--surface);
+}
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-10);
+  padding: clamp(28px, 4vw, 48px);
+  background: var(--brand-pine);
+  color: var(--chalk);
+}
+.login-brand img { display: block; width: min(100%, 220px); height: auto; }
+.login-brand .login-slogan {
+  width: fit-content;
+  margin-top: var(--space-3);
+  color: var(--chalk);
+  font: 400 19px/1.65 var(--font-arabic);
+}
+.login-roles { display: grid; gap: var(--space-4); }
+.login-roles > div { border-top: 1px solid #7b968b; padding-top: var(--space-3); }
+.login-roles dt { font-weight: 700; }
+.login-roles dd { color: #dbe7de; font-size: 14px; }
+.login-content { padding: clamp(24px, 4.5vw, 52px); }
+.login-content h1 { font-size: clamp(28px, 4vw, 38px); line-height: 1.12; letter-spacing: -.03em; }
+.login-content > p { margin-top: var(--space-2); color: var(--muted); }
+.login-form { display: grid; gap: var(--space-4); margin-top: var(--space-6); }
+.login-field { display: grid; gap: var(--space-1); }
+.login-field label { font-weight: 650; font-size: 14px; }
+.login-form :is(input, button) { min-height: 48px; width: 100%; border-radius: var(--radius-control); font: inherit; }
+.login-form input { border: 1px solid var(--control-border); padding: 8px 12px; color: var(--ink); background: var(--surface); }
+.login-form button { margin-top: var(--space-1); border: 1px solid transparent; background: var(--action); color: var(--surface); cursor: pointer; font-weight: 700; }
+.login-form button:hover:not(:disabled) { background: var(--brand-pine); }
+.login-form button:disabled { background: var(--neutral-bg); color: var(--neutral-ink); cursor: default; }
+.login-error { padding: 8px 12px; border-radius: var(--radius-control); background: var(--urgent-bg); color: var(--urgent-ink); font-size: 14px; }
+
+@media (max-width: 620px) {
+  .login-shell { grid-template-columns: minmax(0, 1fr); }
+  .login-brand { gap: var(--space-4); padding: var(--space-6); }
+  .login-brand img { width: 178px; }
+  .login-slogan { font-size: 16px; }
+  .login-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .login-roles > div { padding-top: var(--space-2); }
+  .login-roles dd { font-size: 13px; }
+}

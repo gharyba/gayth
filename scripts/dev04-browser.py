@@ -74,17 +74,18 @@ def verify_projection(page, version, budget, slots, spent, remaining, outcome):
               f'lowest at {max(locations.values())} px.')
 
 
-def manager_captures(page, origin, output):
+def manager_captures(page, origin, output, auth):
+    auth.login(page, origin, 'RESPONSABLE')
     page.goto(origin + '/')
     assert page.url == origin + '/decision-room', f'Expected root redirect to the Decision Room, got {page.url}'
     expect(page.get_by_role('heading', name='Planifier les visites', exact=True)).to_be_visible()
-    expect(page.get_by_role('link', name='Signalement', exact=True)).to_have_attribute('href', '/signalement')
+    expect(page.get_by_role('button', name='Se déconnecter', exact=True)).to_be_visible()
     expect(page.get_by_text('Scénario simulé', exact=True)).to_be_visible()
     expect(page.get_by_text('Météo simulée', exact=True).first).to_be_visible()
 
     dev03.recalculate(page)
     expect(page.get_by_role('button', name='Approuver V1', exact=True)).to_be_visible()
-    v1 = dev03.assert_plan(dev03.read_room(origin), 1, ['A', 'B'], 280_000, 2)
+    v1 = dev03.assert_plan(dev03.read_room(origin, auth), 1, ['A', 'B'], 280_000, 2)
     verify_projection(page, 1, 300, 2, 280, 20, 'Retenue')
     page.set_viewport_size({'width': 1280, 'height': 720})
     page.screenshot(path=str(output / '05-decision-room-v1.png'), animations='disabled')
@@ -95,7 +96,7 @@ def manager_captures(page, origin, output):
     page.get_by_label('Créneaux de visite', exact=True).fill('1')
     dev03.recalculate(page)
     expect(page.get_by_role('button', name='Approuver V2', exact=True)).to_be_visible()
-    room = dev03.read_room(origin)
+    room = dev03.read_room(origin, auth)
     v2 = dev03.assert_plan(room, 2, ['A'], 160_000, 1)
     assert any(row['farmId'] == 'D' and row['kind'] == 'high' for row in v2['snapshot']['escalations'])
     deferred = next(row for row in v2['snapshot']['rows'] if row['farmId'] == 'B')
@@ -124,7 +125,7 @@ def manager_captures(page, origin, output):
     page.get_by_text('Historique des versions', exact=True).click()
     expect(page.get_by_text('V1 · Approbation caduque', exact=True)).to_be_visible()
     expect(page.get_by_text('V2 · Approuvé', exact=True)).to_be_visible()
-    approved = dev03.read_room(origin)
+    approved = dev03.read_room(origin, auth)
     assert approved['currentPlan']['approvalApplicable']
     assert dev03.farm(approved, 'D')['farm']['access'] == 'unconfirmed'
     old = next(row for row in approved['history'] if row['planId'] == v1['planId'])
@@ -133,10 +134,10 @@ def manager_captures(page, origin, output):
     print('PASS: V2 approval and unresolved D escalation at initial 1280×720 scroll, with historical V1 preserved.')
 
 
-def farmer_captures(page, origin, output, db):
+def farmer_captures(page, origin, output, db, auth):
     dev03.node_fixture('dev03-browser-fixture', db, 'reset')
     dev03.node_fixture('dev02-browser-fixture', db, 'seed')
-    initial = dev03.read_room(origin)
+    initial = dev03.read_room(origin, auth)
     initial_plan = dev03.assert_plan(initial, 1, ['B'], 120_000, 1)
     assert dev03.farm(initial, 'A')['evaluation']['urgency']['known'] == 6
     fixture = dev03.node_fixture('dev02-browser-fixture', db, 'draft', 'correction')
@@ -147,11 +148,15 @@ def farmer_captures(page, origin, output, db):
         route.fulfill(status=200, json=fixture['response'])
 
     page.route('**/api/reports/analyze', fixture_analysis)
+    auth.login(page, origin, 'RESPONSABLE')
     page.goto(origin + '/')
-    page.get_by_role('link', name='Signalement', exact=True).click()
+    page.get_by_role('button', name='Se déconnecter', exact=True).click()
+    expect(page).to_have_url(origin + '/login')
+    auth.login(page, origin, 'AGRICULTEUR')
+    page.goto(origin + '/')
     expect(page).to_have_url(origin + '/signalement')
     expect(page.get_by_role('heading', name='Signaler une observation', exact=True)).to_be_visible()
-    expect(page.get_by_role('link', name='Espace responsable', exact=True)).to_have_attribute('href', '/decision-room')
+    expect(page.get_by_role('button', name='Changer de rôle', exact=True)).to_be_visible()
     page.get_by_label('Exploitation', exact=True).select_option('A')
     assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
     dev03.screenshot(page, output, '01-signalement.png')
@@ -163,7 +168,7 @@ def farmer_captures(page, origin, output, db):
     page.get_by_role('button', name='Analyser mon observation', exact=True).click()
     expect(page.get_by_text('Données de test structurées', exact=True)).to_be_visible()
     assert page.locator('blockquote').inner_text() == fixture['text']
-    assert dev03.read_room(origin)['currentPlan'] == initial_plan
+    assert dev03.read_room(origin, auth)['currentPlan'] == initial_plan
     dev03.screenshot(page, output, '03-interpretation-donnees-de-test.png')
 
     page.get_by_label('Date et heure d’observation').fill(dev03.OBSERVED)
@@ -180,12 +185,15 @@ def farmer_captures(page, origin, output, db):
     assert len(writes) == 1, writes
     dev03.screenshot(page, output, '04-signalement-confirme.png')
 
-    page.get_by_role('link', name='Espace responsable', exact=True).click()
+    page.get_by_role('button', name='Changer de rôle', exact=True).click()
+    expect(page).to_have_url(origin + '/login')
+    auth.login(page, origin, 'RESPONSABLE')
+    page.goto(origin + '/')
     expect(page).to_have_url(origin + '/decision-room')
     expect(page.get_by_role('heading', name='Planifier les visites', exact=True)).to_be_visible()
     expect(page.get_by_text('Approbation caduque', exact=True).first).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
-    updated = dev03.read_room(origin)
+    updated = dev03.read_room(origin, auth)
     assessment = dev03.farm(updated, 'A')['assessment']
     assert assessment['text'] == fixture['text'] and assessment['draftOrigin'] == 'structured_fixture'
     assert dev03.farm(updated, 'A')['evaluation']['urgency']['known'] == 10
@@ -194,17 +202,17 @@ def farmer_captures(page, origin, output, db):
           'fixture provenance, and stale approval after the 6→10 change.')
 
 
-def verify(origin, output, chrome, db):
+def verify(origin, output, chrome, db, auth):
     errors, external = [], []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=chrome, headless=True)
         print(f'Chromium {browser.version} · production · Gemini disabled')
         desktop, manager = new_context(browser, origin, errors, external, viewport={'width': 1280, 'height': 720})
-        manager_captures(manager, origin, output)
+        manager_captures(manager, origin, output, auth)
         desktop.close()
         mobile, farmer = new_context(browser, origin, errors, external, viewport={'width': 360, 'height': 800},
                                      device_scale_factor=2, timezone_id='America/Los_Angeles')
-        farmer_captures(farmer, origin, output, db)
+        farmer_captures(farmer, origin, output, db, auth)
         mobile.close()
         assert not errors, errors
         assert not external, external

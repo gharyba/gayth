@@ -1,4 +1,8 @@
+import { authorize } from '../../../src/server/auth.ts';
 import { reportHandlers } from '../../../src/server/report-http.ts';
 
 export const runtime = 'nodejs';
-export const POST = reportHandlers.submit;
+
+export function POST(request: Request) {
+  return authorize(request, 'AGRICULTEUR') ?? reportHandlers.submit(request);
+}

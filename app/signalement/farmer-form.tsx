@@ -1,11 +1,12 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { factCodes, polarities } from '../../src/domain/types.ts';
 import type { FactCode, Polarity, ReviewState } from '../../src/domain/types.ts';
 import type { parseExtraction } from '../../src/server/extraction.ts';
+import { recoverSession } from '../auth-client.ts';
+import { SessionExit } from '../session-exit.tsx';
 import { analysisError, displayTunisTime, factLabels, parseTunisInput, polarityLabels, tunisInputTime } from './farmer-copy.ts';
 
 type Extraction = ReturnType<typeof parseExtraction>;
@@ -38,6 +39,7 @@ class RequestError extends Error {}
 async function post<T>(url: string, value: unknown): Promise<T> {
   const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
   const json = await response.json();
+  recoverSession(response.status, json?.error);
   if (!response.ok) throw new RequestError(typeof json?.error === 'string' ? json.error : 'internal_error');
   return json as T;
 }
@@ -191,9 +193,9 @@ export function FarmerForm({ farms, scenarioNow, simulated }: ReportContext) {
     review: 'Vérifier le signalement', success: 'Signalement transmis' }[step];
   const irrigationKnown = facts.some(({ code, polarity }) => polarity !== 'unclear'
     && (code === 'irrigation_interrupted' || code === 'low_water_supply'));
-  const managerNavigation = <nav className="farmer-handoff" aria-label="Navigation entre les espaces">
-    <Link href="/decision-room" prefetch={false}>Espace responsable</Link>
-  </nav>;
+  const managerNavigation = <div className="farmer-handoff">
+    <SessionExit label="Changer de rôle" />
+  </div>;
 
   return <div className="farmer-page">
     <div className="farmer-shell">

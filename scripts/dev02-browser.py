@@ -6,11 +6,15 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.request import urlopen
 
 from playwright.sync_api import expect, sync_playwright
+
+sys.dont_write_bytecode = True
+from browser_auth import BrowserAuth
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +45,9 @@ def run(options):
             reserve.bind(('127.0.0.1', 0))
             port = reserve.getsockname()[1]
         origin = f'http://127.0.0.1:{port}'
-        locked_env = dict(os.environ, GHAYTH_DB_PATH=str(db), GEMINI_API_KEY='', NEXT_TELEMETRY_DISABLED='1')
+        auth = BrowserAuth()
+        locked_env = dict(os.environ, GHAYTH_DB_PATH=str(db), GEMINI_API_KEY='', NEXT_TELEMETRY_DISABLED='1',
+                          **auth.environment())
         # Refuse all outbound server fetches during this offline verification.
         deny_fetch = '--import=data:text/javascript,globalThis.fetch%3D%28%29%3D%3E%7Bthrow%20new%20Error%28%22Offline%20browser%20verification%22%29%7D'
         locked_env['NODE_OPTIONS'] = ' '.join(filter(None, [locked_env.get('NODE_OPTIONS'), deny_fetch]))
@@ -53,7 +59,7 @@ def run(options):
                 deadline = time.monotonic() + 20
                 while True:
                     try:
-                        with urlopen(origin + '/signalement', timeout=2) as response:
+                        with urlopen(origin + '/login', timeout=2) as response:
                             assert response.status == 200
                             break
                     except OSError:
@@ -62,7 +68,7 @@ def run(options):
                             raise RuntimeError(log.read())
                         time.sleep(0.15)
                 try:
-                    verify(origin, output, options.chrome, fixture, before)
+                    verify(origin, output, options.chrome, fixture, before, auth)
                 except Exception:
                     log.seek(0)
                     print(log.read())
@@ -72,12 +78,13 @@ def run(options):
                 process.wait(timeout=10)
 
 
-def verify(origin, output, chrome, fixture, before):
+def verify(origin, output, chrome, fixture, before, auth):
     offline_drafts = {}
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=chrome, headless=True)
         page = browser.new_page(viewport={'width': 360, 'height': 800}, device_scale_factor=1,
                                 timezone_id='America/Los_Angeles')
+        auth.login(page, origin, 'AGRICULTEUR')
         page.set_default_timeout(7000)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
@@ -221,7 +228,10 @@ def verify(origin, output, chrome, fixture, before):
         stored = next(farm for farm in fixture('state')['farms'] if farm['farmId'] == 'C')
         assert stored['assessment']['draftOrigin'] == 'manual' and stored['assessment']['text'] == mixed and stored['field'] is None
 
-        assert api.get(origin + '/decision-room').status == 200
+        manager = browser.new_page()
+        auth.login(manager, origin, 'RESPONSABLE')
+        assert manager.request.get(origin + '/decision-room', max_redirects=0).status == 200
+        manager.close()
         assert api.get(origin + '/ghayth/ghayth-lockup-light.svg').status == 200
         assert not errors, errors
         delivered = [response.text() for response in client_responses if 'javascript' in response.headers.get('content-type', '')]

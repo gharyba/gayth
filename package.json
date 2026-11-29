@@ -15,6 +15,7 @@
     "check:env": "node scripts/check-env.ts",
     "demo:engine": "node scripts/demo-engine.ts",
     "demo:reset": "node scripts/demo-reset.ts",
+    "demo:accounts": "node scripts/setup-demo-auth.ts",
     "test": "node --test scripts/*.test.ts",
     "smoke:ai": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/smoke-ai.ts"
   },
