@@ -24,15 +24,17 @@ const mandatoryCases: SmokeCase[] = [
   { id: 'tn_ar', report: 'الماء تقصّ اليوم', expected: expectInterruption('tn_ar') },
 ];
 
+const negationCase: SmokeCase = {
+  id: 'negated_irrigation',
+  report: "L'irrigation n'est pas coupée aujourd'hui.",
+  expected: ({ facts }) => facts.length === 1 && facts.some((fact) => (
+    fact.code === 'irrigation_interrupted' && fact.polarity === 'absent'
+    && fact.certainty === 'explicit' && fact.quote.includes('pas')
+  )),
+};
+
 const robustnessCases: SmokeCase[] = [
-  {
-    id: 'negated_irrigation',
-    report: "L'irrigation n'est pas coupée aujourd'hui.",
-    expected: ({ facts }) => facts.length === 1 && facts.some((fact) => (
-      fact.code === 'irrigation_interrupted' && fact.polarity === 'absent'
-      && fact.certainty === 'explicit' && fact.quote.includes('pas')
-    )),
-  },
+  negationCase,
   {
     id: 'ambiguous_report',
     report: "Je ne sais pas si l'irrigation est coupée.",
@@ -74,6 +76,10 @@ async function runCases(cases: SmokeCase[]) {
 }
 
 async function main() {
+  if (process.argv.includes('--negation-only')) {
+    const [status] = await runCases([negationCase]);
+    return status === 'passed' ? 0 : status === 'blocked' ? 2 : 1;
+  }
   if (!process.argv.includes('--robustness-only')) {
     const mandatory = await runCases(mandatoryCases);
     if (mandatory.includes('blocked')) return 2;

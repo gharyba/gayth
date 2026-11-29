@@ -1,52 +1,11 @@
 import { z } from 'zod';
 import { openDatabase } from './db.ts';
 import { extractWithGemini } from './gemini.ts';
+import { errorResponse, readRequest, reply } from './local-http.ts';
 import { createReports, draftInput } from './reports.ts';
 import { FoundationError, getRound } from './state.ts';
 
 const analyzeInput = draftInput.extend({ mode: z.enum(['manual', 'saved']).optional() });
-const maxBodyBytes = 24_576;
-
-function reply(value: unknown, status = 200) {
-  return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
-}
-
-async function readRequest(request: Request): Promise<unknown> {
-  const url = new URL(request.url);
-  const host = request.headers.get('host') ?? url.host;
-  if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(host)
-    || request.headers.get('origin') !== `${url.protocol}//${host}`) {
-    throw new Error('forbidden_origin');
-  }
-  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
-    || Number(request.headers.get('content-length')) > maxBodyBytes || !request.body) {
-    throw new FoundationError(400, 'invalid_request');
-  }
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  let count = 0;
-  let body = '';
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return JSON.parse(body + decoder.decode());
-      count += value.length;
-      if (count > maxBodyBytes) throw new Error('request body too large');
-      body += decoder.decode(value, { stream: true });
-    }
-  } catch {
-    await reader.cancel().catch(() => undefined);
-    throw new FoundationError(400, 'invalid_request');
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-function errorResponse(error: unknown) {
-  if (error instanceof FoundationError) return reply({ error: error.code }, error.status);
-  if (error instanceof Error && error.message === 'forbidden_origin') return reply({ error: 'forbidden_origin' }, 403);
-  return reply({ error: 'internal_error' }, 500);
-}
 
 const openLocalDatabase = () => openDatabase(process.env.GHAYTH_DB_PATH || undefined);
 type Dependencies = {
