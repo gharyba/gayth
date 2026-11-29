@@ -1,0 +1,58 @@
+:root {
+  --brand-pine: #173D32;
+  --action: #205443;
+  --brand-olive: #899059;
+  --brand-blue: #315F73;
+  --brand-bronze: #CB9A59;
+  --mark-accent-light: #8B5727;
+  --mark-accent-dark: #E4B575;
+  --canvas: #F5F3EB;
+  --surface-warm: #FBFAF6;
+  --surface: #FFFFFF;
+  --chalk: #F6F4EC;
+  --ink: #192A23;
+  --muted: #4F5E56;
+  --line: #D6DDD1;
+  --control-border: #748078;
+  --focus: #27576B;
+  --change-surface: #F1F7F9;
+  --skeleton: #DDE5DD;
+  --scrim: #173D325C;
+  --success-ink: #225743;
+  --success-bg: #E8F3EB;
+  --attention-ink: #754313;
+  --attention-bg: #F9EFDA;
+  --urgent-ink: #8C3527;
+  --urgent-bg: #FBEDE7;
+  --info-ink: #27576B;
+  --info-bg: #E9F3F7;
+  --neutral-ink: #45554B;
+  --neutral-bg: #EEF0EB;
+  --blocked-ink: #4E445D;
+  --blocked-bg: #F0EBF4;
+
+  --font-latin: "Segoe UI", Arial, sans-serif;
+  --font-arabic: Tahoma, Arial, sans-serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-tag: 4px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-dialog: 16px;
+  --elevation-dialog: 0 8px 24px #192A2314;
+  --motion-change: 140ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-change: 0ms;
+  }
+}

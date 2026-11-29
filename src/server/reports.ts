@@ -10,7 +10,7 @@ const extractionContract = 'E01';
 const storableText = z.string().refine((value) => value.isWellFormed() && !value.includes('\0'));
 const identifier = storableText.min(1).max(128).refine((value) => value.trim() === value);
 const epochMillis = z.number().int().nonnegative();
-const draftInput = z.strictObject({
+export const draftInput = z.strictObject({
   farmId: identifier,
   text: storableText.max(3_000).refine((value) => value.trim().length > 0 && [...value].length <= 1_500),
 });
@@ -32,7 +32,7 @@ type DraftSource =
   | { kind: 'structured_fixture'; extraction: unknown };
 
 type DraftEvidence = {
-  origin: 'manual' | 'ai_live' | 'structured_fixture';
+  origin: 'manual' | 'ai_live' | 'ai_saved' | 'structured_fixture';
   status: 'manual' | 'ready' | 'failed';
   attemptedAt: number | null;
   provider: 'gemini' | null;
@@ -174,21 +174,58 @@ function saveAssessment(db: DatabaseSync, previous: AssessmentRow | undefined, a
 }
 
 export function createReports(db: DatabaseSync, now: () => number) {
-  function createDraft(input: z.input<typeof draftInput>, source?: DraftSource) {
+  function draftContext(input: z.input<typeof draftInput>) {
     const { farmId, text } = validate(draftInput, input, 'invalid_draft');
     const farm = db.prepare('SELECT id FROM farms WHERE id = ? AND scenario_id = ?').get(farmId, getRound(db).scenarioId);
     if (!farm) throw new FoundationError(404, 'unknown_farm');
+    return { farmId, text, supersedesReportId: latestForFarm(db, farmId)?.id };
+  }
 
+  function recordedAnalysis(text: string): DraftEvidence | null {
+    const candidates = db.prepare(`
+      SELECT attempted_at, extraction_json FROM drafts
+      WHERE text_hash = ? AND text = ? AND origin = 'ai_live' AND provider = 'gemini'
+        AND model = ? AND contract_version = ? AND attempted_at IS NOT NULL AND error_code IS NULL
+        AND extraction_json IS NOT NULL
+      ORDER BY attempted_at DESC, id DESC
+    `).iterate(textHash(text), text, GEMINI_MODEL, extractionContract);
+    for (const candidate of candidates) {
+      if (typeof candidate.attempted_at !== 'number' || !epochMillis.safeParse(candidate.attempted_at).success) continue;
+      try {
+        return {
+          origin: 'ai_saved', status: 'ready', attemptedAt: candidate.attempted_at,
+          provider: 'gemini', model: GEMINI_MODEL, contractVersion: extractionContract, errorCode: null,
+          extraction: parseExtraction(JSON.parse(String(candidate.extraction_json)), text),
+        };
+      } catch {
+        // A stored row must still pass the current extraction and evidence checks.
+      }
+    }
+    return null;
+  }
+
+  function saveDraft({ farmId, text, supersedesReportId }: ReturnType<typeof draftContext>, evidence: DraftEvidence) {
     const draftId = randomUUID();
     const hash = textHash(text);
-    const evidence = evidenceFor(text, source);
     db.prepare(`
       INSERT INTO drafts (id, farm_id, text, text_hash, attempted_at, provider, model, contract_version, extraction_json, error_code, origin)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(draftId, farmId, text, hash, evidence.attemptedAt, evidence.provider, evidence.model,
       evidence.contractVersion, evidence.extraction ? JSON.stringify(evidence.extraction) : null, evidence.errorCode, evidence.origin);
 
-    return { draftId, farmId, text, textHash: hash, ...evidence };
+    return { draftId, farmId, text, textHash: hash, supersedesReportId, ...evidence };
+  }
+
+  function createDraft(input: z.input<typeof draftInput>, source?: DraftSource) {
+    const context = draftContext(input);
+    return saveDraft(context, evidenceFor(context.text, source));
+  }
+
+  function createSavedDraft(input: z.input<typeof draftInput>) {
+    const context = draftContext(input);
+    const saved = recordedAnalysis(context.text);
+    if (!saved) throw new FoundationError(404, 'saved_analysis_unavailable');
+    return saveDraft(context, saved);
   }
 
   function submitAssessment(input: z.input<typeof assessmentInput>) {
@@ -256,5 +293,6 @@ export function createReports(db: DatabaseSync, now: () => number) {
     });
   }
 
-  return { createDraft, submitAssessment, retractAssessment };
+  return { createDraft, createSavedDraft, draftContext, hasSavedAnalysis: (text: string) => recordedAnalysis(text) !== null,
+    submitAssessment, retractAssessment };
 }
