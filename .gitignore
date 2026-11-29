@@ -1,0 +1,23 @@
+# Server-only local configuration
+.env*
+!/.env.example
+*.pem
+*.key
+/.secrets/
+
+# Local SQLite data and sidecars
+/data/
+*.[sS][qQ][lL][iI][tT][eE]
+*.[sS][qQ][lL][iI][tT][eE]3
+*.[dD][bB]
+*.[sS][qQ][lL][iI][tT][eE]-*
+*.[sS][qQ][lL][iI][tT][eE]3-*
+*.[dD][bB]-*
+
+# Dependencies and build output
+/node_modules/
+/.next/
+/out/
+/next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
