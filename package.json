@@ -13,7 +13,8 @@
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "next typegen && tsc --noEmit",
     "check:env": "node scripts/check-env.ts",
-    "test": "node --test scripts/extraction.test.ts scripts/gemini.test.ts",
+    "demo:engine": "node scripts/demo-engine.ts",
+    "test": "node --test scripts/*.test.ts",
     "smoke:ai": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/smoke-ai.ts"
   },
   "dependencies": {

@@ -13,9 +13,11 @@ npm test
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000/signalement` or `http://127.0.0.1:3000/decision-room`. For a production-mode run, use `npm run build` followed by `npm start`. The environment check creates and removes its own temporary SQLite file. The scaffold has no persistent demo data to reset.
+Open `http://127.0.0.1:3000/signalement` or `http://127.0.0.1:3000/decision-room`. Both routes still serve placeholders. For a production-mode run, use `npm run build` followed by `npm start`.
 
-`app/` holds the App Router entries, `src/server/` holds the Gemini adapter and E01 validator, and `scripts/` holds the checks. The planned local database belongs under `data/`, which Git ignores.
+`src/domain/` holds the deterministic planner and four fictional farms. `src/server/foundation.ts` connects the engine to SQLite and exposes planning, report, and decision operations. It initializes `data/ghayth.sqlite` on first use. Git ignores the database and sidecars. [DEV01 report](docs/DEV01.md)
+
+Run `npm run demo:engine` to reproduce the canonical scenarios in memory. The command starts with the same fixture each time. `npm test` exercises the foundation and provider adapter offline.
 
 ## Run the live AI check
 
