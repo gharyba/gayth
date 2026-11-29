@@ -81,7 +81,14 @@ export function PlanDecisionDialog({ choice, plan, busy, error, farmNames, dismi
     if (!element) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     element.showModal();
-    return () => { element.close(); opener?.focus(); };
+    return () => {
+      element.close();
+      requestAnimationFrame(() => {
+        if (element.open) return;
+        if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
+        else document.getElementById('dr-plan-title')?.focus();
+      });
+    };
   }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {

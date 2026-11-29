@@ -45,6 +45,7 @@ function fieldSummary(assessment: Assessment | null, weather: Weather | null) {
 type RowProps = {
   item: Farm;
   planRow?: PlanRow;
+  stale: boolean;
   changed: boolean;
   open: boolean;
   toggle: () => void;
@@ -53,7 +54,7 @@ type RowProps = {
   saveAccess: (access: Access) => void;
 };
 
-export function FarmRow({ item, planRow, changed, open, toggle, clock, busy, saveAccess }: RowProps) {
+export function FarmRow({ item, planRow, stale, changed, open, toggle, clock, busy, saveAccess }: RowProps) {
   const { farm, assessment, weather, evaluation } = item;
   const { evidence, urgency, eligibility, reasons } = evaluation;
   const displayName = oliveName(farm.name);
@@ -68,7 +69,8 @@ export function FarmRow({ item, planRow, changed, open, toggle, clock, busy, sav
     <div className="dr-farm-line dr-farm-grid">
       <div className="dr-farm-name">
         <span className="dr-farm-id" aria-hidden="true">{farm.id}</span>
-        <div><h3>{displayName}</h3><p>{fieldSummary(assessment, weather)}</p></div>
+        <div><h3>{displayName}</h3><p>{fieldSummary(assessment, weather)}</p>
+          {evidence.assessmentStatus === 'stale' && <span className="dr-badge" data-tone="attention">Observation expirée</span>}</div>
       </div>
       <div className="dr-farm-urgency">
         <span className="dr-mobile-label">Urgence</span>
@@ -83,7 +85,7 @@ export function FarmRow({ item, planRow, changed, open, toggle, clock, busy, sav
       </div>
       <div className="dr-farm-cost"><span className="dr-mobile-label">Coût</span><strong>{money(farm.costMillimes)}</strong></div>
       <div className="dr-farm-result">
-        <div><span className="dr-mobile-label">Résultat du plan</span>
+        <div><span className="dr-mobile-label">{stale ? 'Dernier résultat du plan' : 'Résultat du plan'}</span>
           <span className="dr-badge" data-tone={outcome === 'selected' ? 'success' : outcome === 'ineligible' ? 'blocked' : 'neutral'}>{outcome ? outcomeLabels[outcome] : 'En attente'}</span>
           <p>{outcomeText ?? 'Générez un plan pour connaître le résultat.'}</p>
         </div>
@@ -94,7 +96,7 @@ export function FarmRow({ item, planRow, changed, open, toggle, clock, busy, sav
       </div>
     </div>
 
-    <section id={rowId} className="dr-evidence" hidden={!open} aria-labelledby={`${rowId}-title`}>
+    <section id={rowId} className="dr-evidence" hidden={!open} aria-labelledby={`${rowId}-title`} tabIndex={-1}>
       <h4 id={`${rowId}-title`}>Éléments de priorité · {displayName}</h4>
       <div className="dr-evidence-grid">
         <div><h5>Profil de l’exploitation</h5><Points component={urgency.components.profile} /><p>{irrigation[farm.irrigationAccess]} · profil fictif</p></div>
@@ -118,7 +120,7 @@ export function FarmRow({ item, planRow, changed, open, toggle, clock, busy, sav
       </div>
       {evaluation.materialMissing.length > 0 && <div className="dr-evidence-notice"><strong>Informations à vérifier</strong>
         <ul>{evaluation.materialMissing.map(({ code, text }) => <li key={code}>{text}</li>)}</ul></div>}
-      {planRow && planRow.reasons.length > 0 && <div className="dr-evidence-notice"><strong>Explication du plan</strong>
+      {planRow && planRow.reasons.length > 0 && <div className="dr-evidence-notice"><strong>{stale ? 'Explication du dernier plan' : 'Explication du plan'}</strong>
         <ul>{planRow.reasons.map(({ code, text }) => <li key={`${code}-${text}`}>{text}</li>)}</ul></div>}
       <form className="dr-access" onSubmit={(event) => { event.preventDefault(); saveAccess(new FormData(event.currentTarget).get('access') as Access); }}>
         <div><h5>Vérification de l’accès</h5><p>{accessLabels[farm.access]}</p></div>

@@ -38,9 +38,9 @@ $env:GHAYTH_DB_PATH = Join-Path $PWD.Path 'data/ghayth-demo.sqlite'
 npm start
 ```
 
-1. Open `/decision-room` and select **Générer le plan**. V1 uses 280 of 300 TND and both slots for A and B. Point out that D is urgent and its access is unconfirmed.
-2. Leave the budget at 300 TND, set **Créneaux de visite** to `1`, and select **Recalculer le plan**. V2 uses 160 TND for A. Show **140 TND restants** and **0 créneau disponible**. B remains admissible, and A takes the only slot.
-3. Open **Approuver V2**, acknowledge D’s case, and confirm. D’s access still requires verification. Open **Historique des versions** to show the decision tied to V2.
+1. **0–25 s.** Open `/decision-room` and select **Générer le plan**. V1 uses 280 of 300 TND and both slots for A and B. Point out that D is urgent and its access is unconfirmed.
+2. **25–55 s.** Leave the budget at 300 TND, set **Créneaux de visite** to `1`, and select **Recalculer le plan**. V2 uses 160 TND for A. Show **140 TND restants** and **0 créneau disponible**. B remains admissible, and A takes the only slot.
+3. **55–85 s.** Open **Approuver V2**, acknowledge D’s case and the missing access information, then confirm. D’s access still requires verification. Open **Historique des versions** to show the decision tied to V2.
 
 Stop the server and run `Remove-Item Env:GHAYTH_DB_PATH` in that shell to use the default database next time.
 

@@ -27,9 +27,9 @@ const mandatoryCases: SmokeCase[] = [
 const negationCase: SmokeCase = {
   id: 'negated_irrigation',
   report: "L'irrigation n'est pas coupée aujourd'hui.",
-  expected: ({ facts }) => facts.length === 1 && facts.some((fact) => (
+  expected: ({ facts, language }) => language === 'fr' && facts.length === 1 && facts.some((fact) => (
     fact.code === 'irrigation_interrupted' && fact.polarity === 'absent'
-    && fact.certainty === 'explicit' && fact.quote.includes('pas')
+    && fact.certainty === 'explicit' && fact.quote.includes("n'est pas coupée")
   )),
 };
 

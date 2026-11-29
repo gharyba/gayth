@@ -28,7 +28,14 @@ const tunisTime = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'Africa/Tunis', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 export const number = (value: number) => numeral.format(value);
-export const amount = (millimes: number) => numeral.format(millimes / 1000);
+const splitMillimes = (millimes: number) => {
+  const remainder = millimes % 1000;
+  return { whole: (millimes - remainder) / 1000, fraction: String(remainder).padStart(3, '0').replace(/0+$/, '') };
+};
+export const amount = (millimes: number) => {
+  const { whole, fraction } = splitMillimes(millimes);
+  return `${number(whole)}${fraction ? `,${fraction}` : ''}`;
+};
 export const money = (millimes: number) => `${amount(millimes)} TND`;
 export const time = (milliseconds: number) => tunisTime.format(milliseconds);
 export const oliveName = (name: string) => name.replace(/^Ferme /, 'Oliveraie ');
@@ -47,8 +54,8 @@ export function slotsValue(value: string) {
 }
 
 export const inputBudget = (millimes: number) => {
-  const fraction = String(millimes % 1000).padStart(3, '0').replace(/0+$/, '');
-  return `${Math.floor(millimes / 1000)}${fraction ? `,${fraction}` : ''}`;
+  const { whole, fraction } = splitMillimes(millimes);
+  return `${whole}${fraction ? `,${fraction}` : ''}`;
 };
 
 export const visitNoun = (count: number) => `${count} ${count === 1 ? 'visite' : 'visites'}`;

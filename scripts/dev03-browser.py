@@ -130,20 +130,31 @@ def verify_signature(browser, origin, output, errors):
     slots = page.get_by_label('Créneaux de visite', exact=True)
     b = page.locator('[data-farm-id="B"]')
     d = page.locator('[data-farm-id="D"]')
+    expect(page.get_by_text('Scénario simulé', exact=True)).to_be_visible()
+    expect(page.get_by_text(re.compile(r'GDA de démonstration.*Fenêtre de 48 h'))).to_be_visible()
+    expect(page.locator('.dr-clock').get_by_text(re.compile(r'09:00.*09:00'))).to_be_visible()
     expect(page.get_by_text('Aucun plan généré', exact=False).first).to_be_visible()
     assert read_room(origin)['currentPlan'] is None
+    budget.fill('300,0123')
+    expect(budget).to_have_attribute('aria-invalid', 'true')
+    expect(page.get_by_role('button', name='Générer le plan', exact=True)).to_be_disabled()
+    budget.fill('300')
     recalculate(page)
     expect(page.get_by_role('button', name='Approuver V1', exact=True)).to_be_visible()
     v1_room = read_room(origin)
     v1 = assert_plan(v1_room, 1, ['A', 'B'], 280_000, 2)
     assert len(page.locator('[data-farm-id]').all()) == 4
     expect(b.get_by_text('Retenue', exact=True)).to_be_visible()
+    expect(page.get_by_text('20 TND restants', exact=True)).to_be_visible()
     expect(d.get_by_text('Accès non confirmé', exact=False).first).to_be_visible()
     screenshot(page, output, '04-decision-room-v1.png')
 
     proof = b.get_by_role('button', name=re.compile('Voir les preuves'))
-    proof.focus()
-    assert page.evaluate('document.activeElement.matches(":focus-visible")')
+    for _ in range(24):
+        page.keyboard.press('Tab')
+        if proof.evaluate('(node) => document.activeElement === node'):
+            break
+    assert proof.evaluate('(node) => document.activeElement === node && node.matches(":focus-visible")')
     page.keyboard.press('Enter')
     expect(b.get_by_text('Météo simulée', exact=False).last).to_be_visible()
     screenshot(page, output, '06-explication-des-preuves.png')
@@ -189,6 +200,7 @@ def verify_signature(browser, origin, output, errors):
     expect(page.get_by_text('0 créneau disponible', exact=False).first).to_be_visible()
     expect(b.get_by_text('Admissible', exact=True)).to_be_visible()
     expect(b.get_by_text('Différée', exact=True)).to_be_visible()
+    expect(b.get_by_text('Le seul créneau est attribué à A', exact=False).first).to_be_visible()
     expect(d.get_by_text('Hors plan', exact=True)).to_be_visible()
     screenshot(page, output, '05-decision-room-v2.png')
 
@@ -208,16 +220,38 @@ def verify_signature(browser, origin, output, errors):
     assert any(item['farmId'] == 'D' and item['kind'] == 'high' for item in final_room['currentPlan']['snapshot']['escalations'])
     older = next(item for item in final_room['history'] if item['planId'] == v1['planId'])
     assert older['decision']['decision'] == 'approved' and not older['approvalApplicable']
+    d.get_by_role('button', name=re.compile('Voir les preuves')).click()
     history = page.get_by_text('Historique des versions', exact=True)
     history.click()
     expect(page.get_by_text('Approbation caduque', exact=False).first).to_be_visible()
     expect(page.get_by_text('Approuvé', exact=True).first).to_be_visible()
     screenshot(page, output, '08-v2-approuve.png')
+    first_access.click()
 
+    read_failures = []
+
+    def fail_read_once(route):
+        if route.request.method == 'GET' and not read_failures:
+            read_failures.append(route.request.url)
+            route.fulfill(status=500, json={'error': 'internal_error'})
+        else:
+            route.continue_()
+
+    page.route('**/api/decision-room', fail_read_once)
     budget.fill('100')
+    slots.fill('2')
     recalculate(page)
+    expect(page.get_by_role('alert').get_by_text('Le plan n’a pas pu être chargé', exact=False)).to_be_visible()
+    expect(budget).to_have_value('100')
+    expect(slots).to_have_value('2')
+    expect(page.get_by_text('Plan proposé · V2', exact=True)).to_be_visible()
+    expect(page.get_by_role('button', name='Recalculer le plan', exact=True)).to_be_disabled()
+    expect(d.get_by_role('button', name='Enregistrer l’accès', exact=True)).to_be_disabled()
+    assert_plan(read_room(origin), 3, ['C'], 90_000, 2, 100_000)
+    page.get_by_role('button', name='Réessayer', exact=True).click()
     expect(page.get_by_role('button', name='Rejeter V3', exact=True)).to_be_visible()
-    assert_plan(read_room(origin), 3, ['C'], 90_000, 1, 100_000)
+    page.unroute('**/api/decision-room', fail_read_once)
+    assert_plan(read_room(origin), 3, ['C'], 90_000, 2, 100_000)
     reject_dialog = review_dialog(page, 3, 'Rejeter')
     submit_decision(page, reject_dialog.get_by_role('button', name='Confirmer V3', exact=True))
     expect(reject_dialog).not_to_be_visible()
@@ -228,7 +262,7 @@ def verify_signature(browser, origin, output, errors):
     expect(page.get_by_role('button', name='Rejeter V4', exact=True)).to_be_visible()
     expect(page.get_by_role('button', name='Approuver V4', exact=True)).to_have_count(0)
     empty_room = read_room(origin)
-    empty_plan = assert_plan(empty_room, 4, [], 0, 1, 0)
+    empty_plan = assert_plan(empty_room, 4, [], 0, 2, 0)
     status, invalid = http(origin, decision_path(empty_plan), decision_payload(empty_room, acknowledge=True))
     assert (status, invalid.get('error')) == (422, 'empty_plan')
 
@@ -268,6 +302,21 @@ def verify_signature(browser, origin, output, errors):
         for code in 'ABCD':
             expect(page.locator(f'[data-farm-id="{code}"]')).to_be_visible()
         expect(page.get_by_role('button', name='Approuver V6', exact=True)).to_be_visible()
+    mobile_dialog = review_dialog(page, 6, 'Approuver')
+    keyboard_focus = set()
+    for _ in range(6):
+        page.keyboard.press('Tab')
+        focus = mobile_dialog.evaluate('''(node) => {
+            const active = document.activeElement;
+            return active === document.body ? 'browser' : node.contains(active) ? active.textContent.trim() : 'outside';
+        }''')
+        assert focus != 'outside'
+        keyboard_focus.add(focus)
+    assert {'Annuler', 'Confirmer V6'} <= keyboard_focus
+    mobile_dialog.get_by_role('button', name='Annuler', exact=True).focus()
+    page.keyboard.press('Escape')
+    expect(mobile_dialog).not_to_be_visible()
+    expect(page.get_by_role('button', name='Approuver V6', exact=True)).to_be_focused()
     page.close()
     print('PASS: V1/V2 signature, slot limit, D escalation/access, history, approval/rejection, 100 TND/empty limits, race and retry, 1440/1280/768/360 px.')
 
@@ -339,19 +388,25 @@ def verify_evidence(browser, origin, output, errors, db):
 
 def verify_expiry(browser, origin, errors, db):
     node_fixture('dev03-browser-fixture', db, 'reset')
-    node_fixture('dev03-browser-fixture', db, 'refresh-b')
+    node_fixture('dev03-browser-fixture', db, 'seed-evidence-edge-cases')
     page = open_manager(browser, origin, errors)
+    c = page.locator('[data-farm-id="C"]')
+    c.get_by_role('button', name=re.compile('Voir les preuves')).click()
+    expect(c.get_by_text('Date inconnue', exact=True)).to_be_visible()
+    c.get_by_role('button', name=re.compile('Voir les preuves')).click()
     recalculate(page)
     expect(page.get_by_role('button', name='Approuver V1', exact=True)).to_be_visible()
     before = read_room(origin)
     assert farm(before, 'A')['evaluation']['evidence']['assessmentStatus'] == 'fresh'
+    assert farm(before, 'C')['evaluation']['evidence']['assessmentStatus'] == 'missing_time'
+    assert farm(before, 'C')['evaluation']['urgency']['components']['field']['known'] is None
     review_dialog(page, 1, 'Approuver')
     old_dialog = page.get_by_role('dialog')
     confirm = acknowledge_dialog(old_dialog, 1)
     node_fixture('dev03-browser-fixture', db, 'expire-seed-evidence')
     submit_decision(page, confirm, expected=409)
     expect(old_dialog).not_to_be_visible()
-    expect(page.get_by_text('Une nouvelle version du plan est disponible', exact=False).first).to_be_visible()
+    expect(page.get_by_text('Le plan V1 a expiré', exact=False).first).to_be_visible()
     expired = read_room(origin)
     assert expired['round']['revision'] == before['round']['revision']
     assert expired['currentPlan']['status'] == 'stale'
@@ -362,7 +417,8 @@ def verify_expiry(browser, origin, errors, db):
     recalculate(page)
     expect(page.get_by_role('button', name='Approuver V2', exact=True)).to_be_visible()
     recalculated = read_room(origin)
-    plan = assert_plan(recalculated, 2, ['B'], 120_000, 2)
+    plan = assert_plan(recalculated, 2, ['A', 'B'], 280_000, 2)
+    assert farm(recalculated, 'A')['evaluation']['urgency']['known'] == 6
     assert any(item['farmId'] == 'A' and item['code'] == 'assessment_stale' for item in plan['snapshot']['materialMissing'])
     payload = decision_payload(recalculated, acknowledge=True)
     payload['acknowledgeMissing'] = False
@@ -377,6 +433,27 @@ def verify_expiry(browser, origin, errors, db):
     print('PASS: exact 48-hour expiry without revision change, stale confirmation 409 and UI recovery, visible expired evidence and separate missing acknowledgment.')
 
 
+def time_rehearsal(browser, origin, errors, db):
+    node_fixture('dev03-browser-fixture', db, 'reset')
+    page = open_manager(browser, origin, errors)
+    started = time.monotonic()
+    recalculate(page)
+    expect(page.get_by_role('button', name='Approuver V1', exact=True)).to_be_visible()
+    assert_plan(read_room(origin), 1, ['A', 'B'], 280_000, 2)
+    page.get_by_label('Créneaux de visite', exact=True).fill('1')
+    recalculate(page)
+    expect(page.get_by_text('140 TND restants', exact=False).first).to_be_visible()
+    expect(page.get_by_text('0 créneau disponible', exact=False).first).to_be_visible()
+    dialog = review_dialog(page, 2, 'Approuver')
+    submit_decision(page, acknowledge_dialog(dialog, 2))
+    expect(dialog).not_to_be_visible()
+    elapsed = time.monotonic() - started
+    assert elapsed < 85, elapsed
+    assert read_room(origin)['currentPlan']['approvalApplicable']
+    page.close()
+    print(f'PASS: V1 generation through V2 approval in {elapsed:.2f} s of automated browser interaction (85 s target).')
+
+
 def verify(origin, output, chrome, db):
     errors = []
     with sync_playwright() as playwright:
@@ -386,6 +463,7 @@ def verify(origin, output, chrome, db):
             verify_signature(browser, origin, output, errors)
             verify_evidence(browser, origin, output, errors, db)
             verify_expiry(browser, origin, errors, db)
+            time_rehearsal(browser, origin, errors, db)
             assert not errors, errors
         finally:
             browser.close()
