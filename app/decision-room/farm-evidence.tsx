@@ -59,9 +59,9 @@ export function FarmRow({ item, planRow, stale, changed, open, toggle, clock, bu
   const { evidence, urgency, eligibility, reasons } = evaluation;
   const displayName = oliveName(farm.name);
   const accessReason = reasons.find(({ code }) => code === 'access_unconfirmed' || code === 'access_denied');
-  const eligibilityDetail = accessReason ? accessLabels[farm.access] : reasons[0]?.text ?? fieldSummary(assessment, weather);
+  const eligibilityDetail = accessReason || eligibility === 'eligible' ? accessLabels[farm.access] : reasons[0]?.text;
   const outcome = planRow?.outcome;
-  const outcomeText = planRow?.reasons[0]?.text;
+  const explanation = planRow?.reasons ?? reasons;
   const uncertain = urgency.upper > urgency.known;
   const rowId = `dr-farm-${farm.id}`;
 
@@ -81,15 +81,14 @@ export function FarmRow({ item, planRow, stale, changed, open, toggle, clock, bu
       <div className="dr-farm-eligibility">
         <span className="dr-mobile-label">Admissibilité</span>
         <span className="dr-badge" data-tone={eligibility === 'ineligible' ? 'blocked' : eligibility === 'review' ? 'attention' : 'neutral'}>{eligibilityLabels[eligibility]}</span>
-        <p>{eligibilityDetail}</p>
+        {eligibilityDetail && <p>{eligibilityDetail}</p>}
       </div>
       <div className="dr-farm-cost"><span className="dr-mobile-label">Coût</span><strong>{money(farm.costMillimes)}</strong></div>
       <div className="dr-farm-result">
         <div><span className="dr-mobile-label">{stale ? 'Dernier résultat du plan' : 'Résultat du plan'}</span>
           <span className="dr-badge" data-tone={outcome === 'selected' ? 'success' : outcome === 'ineligible' ? 'blocked' : 'neutral'}>{outcome ? outcomeLabels[outcome] : 'En attente'}</span>
-          <p>{outcomeText ?? 'Générez un plan pour connaître le résultat.'}</p>
         </div>
-        <button type="button" className="dr-icon-button" aria-label={`Voir les preuves · ${displayName}`} aria-expanded={open}
+        <button type="button" className="dr-icon-button" aria-label={`Voir les preuves · ${displayName}`} title="Voir les preuves" aria-expanded={open}
           aria-controls={rowId} onClick={toggle}>
           <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
@@ -120,8 +119,8 @@ export function FarmRow({ item, planRow, stale, changed, open, toggle, clock, bu
       </div>
       {evaluation.materialMissing.length > 0 && <div className="dr-evidence-notice"><strong>Informations à vérifier</strong>
         <ul>{evaluation.materialMissing.map(({ code, text }) => <li key={code}>{text}</li>)}</ul></div>}
-      {planRow && planRow.reasons.length > 0 && <div className="dr-evidence-notice"><strong>{stale ? 'Explication du dernier plan' : 'Explication du plan'}</strong>
-        <ul>{planRow.reasons.map(({ code, text }) => <li key={`${code}-${text}`}>{text}</li>)}</ul></div>}
+      {explanation.length > 0 && <div className="dr-evidence-notice"><strong>{stale ? 'Explication du dernier plan' : planRow ? 'Explication du plan' : 'Admissibilité'}</strong>
+        <ul>{explanation.map(({ code, text }) => <li key={`${code}-${text}`}>{text}</li>)}</ul></div>}
       <form className="dr-access" onSubmit={(event) => { event.preventDefault(); saveAccess(new FormData(event.currentTarget).get('access') as Access); }}>
         <div><h5>Vérification de l’accès</h5><p>{accessLabels[farm.access]}</p></div>
         <label htmlFor={`${rowId}-access`}>État de l’accès</label>

@@ -13,18 +13,19 @@ npm test
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000/signalement`, select a farm, and enter an observation. Choose **Saisie manuelle** to report without Gemini. Observation dates use the time in Tunis, and the form displays the simulated round clock. Open `http://127.0.0.1:3000/decision-room` to read the confirmed assessment, plan visits, verify access, and decide on a plan version. For a production-mode run, use `npm run build` followed by `npm start`. [Farmer workflow](docs/DEV02.md) · [Manager workflow and screenshots](docs/DEV03.md)
+Open `http://127.0.0.1:3000` to start in the Decision Room. Choose **Signalement** to report an observation, then use **Espace responsable** on the receipt to return to the manager view. Choose **Saisie manuelle** to report offline. Observation dates use Tunis time, and the form displays the simulated round clock. For a production-mode run, use `npm run build` followed by `npm start`. [Farmer workflow](docs/DEV02.md) · [Manager workflow](docs/DEV03.md) · [DEV04 presentation screenshots](docs/DEV04.md)
 
 `src/domain/` holds the deterministic planner and four fictional farms. `src/server/foundation.ts` connects the engine to SQLite and exposes planning, report, and decision operations. It initializes `data/ghayth.sqlite` on first use. Git ignores the database and sidecars. [DEV01 report](docs/DEV01.md)
 
 Run `npm run demo:engine` to reproduce the canonical scenarios in memory. `npm test` exercises the foundation, both sets of APIs, and the provider adapter offline.
 
-To reproduce the 360 px browser test, build the app and use Python with Playwright and a local Chromium or Chrome executable. The script starts and stops the production server, uses a temporary SQLite database, and blocks outbound API calls. Pass `--chrome` if your executable differs from the Windows Chrome default.
+To reproduce the browser tests, build the app and use Python with Playwright and a local Chromium or Chrome executable. Each script manages the production server, uses a temporary SQLite database, and blocks outbound API calls. Pass `--chrome` if your executable differs from the Windows Chrome default.
 
 ```powershell
 npm run build
 python scripts/dev02-browser.py --evidence (Join-Path ([IO.Path]::GetTempPath()) 'ghayth-dev02-evidence')
 python scripts/dev03-browser.py --evidence (Join-Path ([IO.Path]::GetTempPath()) 'ghayth-dev03-evidence')
+python scripts/dev04-browser.py --evidence (Join-Path ([IO.Path]::GetTempPath()) 'ghayth-dev04-evidence')
 ```
 
 ## Rehearse the 85-second Decision Room demo
@@ -38,9 +39,9 @@ $env:GHAYTH_DB_PATH = Join-Path $PWD.Path 'data/ghayth-demo.sqlite'
 npm start
 ```
 
-1. **0–25 s.** Open `/decision-room` and select **Générer le plan**. V1 uses 280 of 300 TND and both slots for A and B. Point out that D is urgent and its access is unconfirmed.
-2. **25–55 s.** Leave the budget at 300 TND, set **Créneaux de visite** to `1`, and select **Recalculer le plan**. V2 uses 160 TND for A. Show **140 TND restants** and **0 créneau disponible**. B remains admissible, and A takes the only slot.
-3. **55–85 s.** Open **Approuver V2**, acknowledge D’s case and the missing access information, then confirm. D’s access still requires verification. Open **Historique des versions** to show the decision tied to V2.
+1. **0–25 s.** Open `http://127.0.0.1:3000` and select **Générer le plan**. V1 uses 280 of 300 TND and both slots for A and B. Point out that D is urgent and its access is unconfirmed. Approve V1 if you want its approval to remain visible in history.
+2. **25–55 s.** Leave the budget at 300 TND, set **Créneaux de visite** to `1`, and select **Recalculer le plan**. V2 uses 160 TND for A. Point out **140 TND restants**, **0 créneau disponible**, and **Oliveraie B — Différée**. B remains admissible and A takes the only slot.
+3. **55–85 s.** Open **Approuver V2**, acknowledge D’s case and the missing access information, then confirm. D’s access still requires verification. Open **Historique des versions** to show the decisions.
 
 Stop the server and run `Remove-Item Env:GHAYTH_DB_PATH` in that shell to use the default database next time.
 

@@ -2,6 +2,7 @@
 
 body:has(.farmer-page) { margin: 0; }
 .farmer-page {
+  box-sizing: border-box;
   background: var(--canvas);
   color: var(--ink);
   font: 400 16px/1.5 var(--font-latin);
@@ -74,6 +75,14 @@ body:has(.farmer-page) { margin: 0; }
 .farmer-page button:disabled { cursor: default; background: var(--neutral-bg); color: var(--neutral-ink); border-color: var(--line); }
 .farmer-page :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .farmer-page h1:focus { outline: none; }
+.farmer-handoff { margin-top: var(--space-4); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.farmer-handoff a {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  padding-inline: var(--space-2); border-radius: var(--radius-control); color: var(--action);
+  font: 700 14px/20px var(--font-latin); text-underline-offset: 3px;
+}
+.farmer-handoff a:hover { background: var(--surface-warm); }
+.farmer-stack .farmer-handoff { margin: 0; padding: 0; border: 0; text-align: center; }
 .farmer-status:not(:empty) { margin-block-start: var(--space-3); color: var(--info-ink); font-size: 13px; }
 .farmer-page [hidden] { display: none !important; }
 .farmer-original {

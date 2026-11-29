@@ -200,7 +200,11 @@ def verify_signature(browser, origin, output, errors):
     expect(page.get_by_text('0 créneau disponible', exact=False).first).to_be_visible()
     expect(b.get_by_text('Admissible', exact=True)).to_be_visible()
     expect(b.get_by_text('Différée', exact=True)).to_be_visible()
+    proof.click()
+    expect(proof).to_have_attribute('aria-expanded', 'true')
     expect(b.get_by_text('Le seul créneau est attribué à A', exact=False).first).to_be_visible()
+    proof.click()
+    expect(proof).to_have_attribute('aria-expanded', 'false')
     expect(d.get_by_text('Hors plan', exact=True)).to_be_visible()
     screenshot(page, output, '05-decision-room-v2.png')
 

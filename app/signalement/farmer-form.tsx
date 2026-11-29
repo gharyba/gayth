@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { factCodes, polarities } from '../../src/domain/types.ts';
@@ -190,6 +191,9 @@ export function FarmerForm({ farms, scenarioNow, simulated }: ReportContext) {
     review: 'Vérifier le signalement', success: 'Signalement transmis' }[step];
   const irrigationKnown = facts.some(({ code, polarity }) => polarity !== 'unclear'
     && (code === 'irrigation_interrupted' || code === 'low_water_supply'));
+  const managerNavigation = <nav className="farmer-handoff" aria-label="Navigation entre les espaces">
+    <Link href="/decision-room" prefetch={false}>Espace responsable</Link>
+  </nav>;
 
   return <div className="farmer-page">
     <div className="farmer-shell">
@@ -228,6 +232,7 @@ export function FarmerForm({ farms, scenarioNow, simulated }: ReportContext) {
             ? (loadingMode === 'analysis' ? 'Analyse en cours…' : 'Chargement…') : 'Analyser mon observation'}</button>
           {step === 'entry' && farm && <button className="farmer-secondary" type="button" disabled={!canAnalyze} onClick={() => void analyze('manual')}>Saisie manuelle</button>}
         </form>}
+        {step === 'entry' && managerNavigation}
         <div className="farmer-status" role="status">{step === 'loading' && loadingMode === 'analysis' && 'L’IA recherche les observations dans votre texte.'}</div>
 
         {step === 'failure' && <div className="farmer-stack">
@@ -332,6 +337,7 @@ export function FarmerForm({ farms, scenarioNow, simulated }: ReportContext) {
             <p><strong>Votre observation a été envoyée.</strong></p>
             <p>Le responsable peut la consulter.</p>
           </section>
+          {managerNavigation}
           <button className="farmer-secondary" onClick={() => { changeSource('', ''); setReceipt(null); setStep('entry'); }}>Faire un autre signalement</button>
         </div>}
       </main>

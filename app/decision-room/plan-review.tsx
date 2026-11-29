@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Escalation } from '../../src/domain/engine.ts';
-import { money, number, oliveName, outcomeLabels, planStatus, time, visitNoun, type Plan, type Room } from './presentation.ts';
+import { accessLabels, money, number, oliveName, outcomeLabels, planStatus, time, visitNoun, type Plan, type Room } from './presentation.ts';
 
 export type Decision = 'approved' | 'rejected';
 
@@ -19,7 +19,8 @@ export function PlanComparison({ plan, history, farmNames }: { plan: Plan; histo
     {diff.changes.length > 0 && <ul>{diff.changes.map(({ farmId, from, to }) => {
       const row = snapshot.rows.find((candidate) => candidate.farmId === farmId);
       return <li key={farmId}>
-        <strong>{farmNames.get(farmId)} · {from ? outcomeLabels[from] : 'En attente'} → {to ? outcomeLabels[to] : 'En attente'}</strong>
+        <strong>{farmNames.get(farmId)} — {to ? outcomeLabels[to] : 'En attente'}</strong>
+        <span className="dr-previous-outcome">V{previous.version} · {from ? outcomeLabels[from] : 'En attente'}</span>
         {row?.reasons[0] && <> {row.reasons[0].text}</>}
       </li>;
     })}</ul>}
@@ -35,12 +36,15 @@ export function Escalations({ entries, farmNames, onAccess, onDetails }: {
     {urgent.length > 0 && <section className="dr-escalation" aria-labelledby="dr-escalation-title">
       <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/><path d="M12 7v6m0 3h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
       <div><h3 id="dr-escalation-title">À traiter par le responsable · {urgent.length} {urgent.length === 1 ? 'cas' : 'cas urgents'}</h3>
-        <ul>{urgent.map(({ id, farmId, reason, nextStep }) => <li key={id}>
-          <div><strong>{farmNames.get(farmId)} · Priorité élevée</strong><p>{reason.text} {nextStep}</p></div>
-          {reason.code === 'access_unconfirmed' || reason.code === 'access_denied'
-            ? <button className="dr-link" type="button" onClick={() => onAccess(farmId)}>Vérifier l’accès</button>
-            : <button className="dr-link" type="button" onClick={() => onDetails(farmId)}>Voir les preuves · {farmNames.get(farmId)}</button>}
-        </li>)}</ul>
+        <ul>{urgent.map(({ id, farmId, reason, nextStep }) => {
+          const access = reason.code === 'access_unconfirmed' ? 'unconfirmed' : reason.code === 'access_denied' ? 'denied' : null;
+          return <li key={id}>
+            <div><strong>{farmNames.get(farmId)} · Priorité élevée</strong><p>{access ? accessLabels[access] : `${reason.text} ${nextStep}`}</p></div>
+            {access
+              ? <button className="dr-link" type="button" onClick={() => onAccess(farmId)}>Vérifier l’accès</button>
+              : <button className="dr-link" type="button" onClick={() => onDetails(farmId)}>Voir les preuves · {farmNames.get(farmId)}</button>}
+          </li>;
+        })}</ul>
       </div>
     </section>}
     {possible.length > 0 && <section className="dr-possible" aria-label="Priorité à vérifier">

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Access } from '../../src/domain/types.ts';
@@ -207,18 +208,25 @@ export function DecisionRoom() {
           <img src="/ghayth/ghayth-lockup-light.svg" width="148" height="32" alt="GHAYTH | غيث" />
           <span>Decision Room</span>
         </div>
-        <div className="dr-header-context"><span className="dr-badge" data-tone="neutral">Scénario simulé</span>
-          <span className="dr-badge" data-tone="info">Météo simulée</span></div>
+        <div className="dr-header-context">
+          <span className="dr-badge" data-tone="neutral">Scénario simulé</span>
+          <span className="dr-badge" data-tone="info">Météo simulée</span>
+        </div>
+        <nav aria-label="Navigation principale">
+          <Link className="dr-link dr-route-link" href="/signalement" prefetch={false}>Signalement</Link>
+        </nav>
       </header>
       <main className="dr-content">
         <div className="dr-intro">
           <div><h1>Planifier les visites</h1><p>GDA de démonstration · Sfax · Fenêtre de 48 h</p></div>
-          <div className="dr-clock">
-            {room && <div><p>{time(room.round.anchorMs)} → {time(room.round.endMs)}</p><p>Heure de Tunis · scénario fictif</p></div>}
-            <button className="dr-link" type="button" onClick={() => void refresh()} disabled={operation !== null}>Actualiser</button>
+          <div className="dr-intro-meta">
+            <div className="dr-clock">
+              {room && <p>{time(room.round.anchorMs)} → {time(room.round.endMs)} · Heure de Tunis</p>}
+              <button className="dr-link" type="button" onClick={() => void refresh()} disabled={operation !== null}>Actualiser</button>
+            </div>
+            <div className="dr-status" role="status">{operation ? titles[operation] : notice}</div>
           </div>
         </div>
-        <div className="dr-status" role="status">{operation ? titles[operation] : notice}</div>
         <div className="dr-workspace">
           <aside className="dr-resources" aria-label="Ressources disponibles">
             <h2>Ressources disponibles</h2>
@@ -243,7 +251,10 @@ export function DecisionRoom() {
           </aside>
           <section className="dr-plan" aria-labelledby="dr-plan-title" aria-busy={operation === 'plan' || (!room && operation === 'refresh')}>
             <div className="dr-plan-head">
-              <div>{plan && <p className="dr-version">Plan proposé · V{plan.version}</p>}<h2 id="dr-plan-title" tabIndex={-1}>{room ? planHeading(plan) : 'Plan des visites'}</h2></div>
+              <div className="dr-plan-heading">
+                <h2 id="dr-plan-title" tabIndex={-1}>{room ? planHeading(plan) : 'Plan des visites'}</h2>
+                {plan && <span className="dr-version">Plan proposé · V{plan.version}</span>}
+              </div>
               {plan && <span className="dr-badge dr-plan-status" data-testid="plan-status"
                 data-tone={pending || plan.status === 'stale' ? 'attention' : plan.status === 'approved' ? 'success' : plan.status === 'rejected' ? 'neutral' : 'info'}>
                 {pending ? 'À recalculer' : planStatus(plan.status, plan.decision)}</span>}
